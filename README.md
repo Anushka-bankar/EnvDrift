@@ -632,6 +632,4 @@ This preserves existing labels and colours for known statuses while providing fa
 
 **Responsible AI usage:** Code0 assisted with code analysis and suggestions. I reviewed the suggestions, made implementation decisions and remained responsible for understanding and verifying the final application.
 
-## 17. License
 
-This project is available under the MIT License for educational and assessment purposes.
