@@ -23,7 +23,11 @@ EnvDrift is a MERN application that compares the configuration of Development, S
 
 ## Problem statement
 
-Applications run in several environments, each with its own configuration (`DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGIN`, …). When code adds or changes a variable, the matching settings are often forgotten in one environment. The result: missing or empty variables, `DEBUG=true` or `NODE_ENV=development` in production, wildcard CORS, `http://` endpoints, unused leftovers, and failed or insecure deployments. Comparing files by hand is slow and error-prone, and a plain text diff is misleading because **many differences between environments are intentional**.
+Applications run in several environments, each with its own configuration (`DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGIN`, …). When code adds or changes a variable, the matching settings are often forgotten in one environment.
+
+The result can be missing or empty variables, `DEBUG=true` or `NODE_ENV=development` in production, wildcard CORS, `http://` endpoints, unused configuration variables, and failed or insecure deployments.
+
+Comparing files manually is slow and error-prone. A plain text diff can also be misleading because many differences between environments are intentional.
 
 ## Proposed solution
 
@@ -67,38 +71,50 @@ flowchart LR
   subgraph Browser
     UI[React + Vite SPA]
   end
+
   subgraph Server[Express API]
-    MW[helmet · CORS · origin check · rate limit · auth] --> R[Routes] --> C[Controllers]
+    MW[Helmet, CORS, origin check, rate limit, auth] --> R[Routes]
+    R --> C[Controllers]
     C --> P[Parsers .env / JSON]
-    C --> D[Config describer: safe metadata + HMAC fingerprints]
+    C --> D[Config describer]
     C --> E[Comparison engine]
     C --> S[Source scanner - Babel AST]
     E --> B[Report builder + scoring]
     S --> B
     C --> PDF[PDF export]
   end
+
   DB[(MongoDB Atlas)]
-  UI -- "JSON over HTTPS + HTTP-only cookie" --> MW
+  UI -->|JSON API + HTTP-only cookie| MW
   C <--> DB
 ```
 
-**Data flow for a comparison:** upload → Multer keeps the file in RAM → parser → `describeEntries` turns each value into *safe metadata* (type, "looks secret", length, a keyed fingerprint, derived flags such as `isWildcard`) → raw text is discarded → only metadata is saved. `POST /api/comparisons` loads the latest metadata of two environments, runs the pure `compareConfigs()` function with the project's rules, `buildAnalysis()` computes the score, and the report and history entry are stored.
+**Data flow for a comparison:**
+
+Upload → Multer keeps the file in RAM → parser → `describeEntries` turns each value into safe metadata (type, "looks secret", length, a keyed fingerprint, derived flags such as `isWildcard`) → raw text is discarded → only metadata is saved.
+
+`POST /api/comparisons` loads the latest metadata of two environments, runs the pure `compareConfigs()` function with the project's rules, `buildAnalysis()` computes the score, and the report and history entry are stored.
+
+### Project structure
 
 ```text
 envdrift/
 ├── client/            React app (pages, components, context, hooks, services, tests)
 ├── server/
 │   ├── config/        env validation, DB connection
-│   ├── controllers/   thin HTTP handlers
+│   ├── controllers/   HTTP handlers
 │   ├── middleware/    auth, validation, errors, origin check
-│   ├── models/        User, Project, Environment, ConfigurationMetadata, ComparisonHistory, AnalysisReport
+│   ├── models/        User, Project, Environment, ConfigurationMetadata,
+│   │                 ComparisonHistory, AnalysisReport
 │   ├── routes/        API routing
-│   ├── services/      comparisonEngine, scanner, scoring, reportBuilder, configDescriber, pdfReport, rules
+│   ├── services/      comparisonEngine, scanner, scoring, reportBuilder,
+│   │                 configDescriber, pdfReport, rules
 │   ├── utils/         parsers, fingerprint, file helpers
 │   └── tests/         unit + integration tests
 ├── samples/           fake demo files (see samples/README.md)
 ├── scripts/smoke.js   end-to-end check against a running API
-└── docs/              screenshots folder, interview guide
+└── docs/
+    └── screenshots/   application screenshots
 ```
 
 ## Screenshots
@@ -125,10 +141,10 @@ envdrift/
 erDiagram
   USER ||--o{ PROJECT : owns
   PROJECT ||--o{ ENVIRONMENT : has
-  ENVIRONMENT ||--o{ CONFIGURATION_METADATA : "versions"
+  ENVIRONMENT ||--o{ CONFIGURATION_METADATA : versions
   PROJECT ||--o{ COMPARISON_HISTORY : records
-  COMPARISON_HISTORY ||--|| ANALYSIS_REPORT : "details"
-  ENVIRONMENT ||--o{ COMPARISON_HISTORY : "source/target"
+  COMPARISON_HISTORY ||--|| ANALYSIS_REPORT : details
+  ENVIRONMENT ||--o{ COMPARISON_HISTORY : source_target
 ```
 
 | Collection | Key fields | Indexes |
@@ -137,19 +153,38 @@ erDiagram
 | `projects` | user, name, description, type, `rules{required, consistent, environmentSpecific}` | unique `(user, name)` |
 | `environments` | user, project, name, type (development/staging/production) | unique `(project, type)` |
 | `configurationmetadatas` | environment, version, fileName, format, keyCount, duplicateKeys, warnings, `variables[{name, valueType, sensitive, empty, fingerprint, traits}]` | unique `(environment, version desc)` |
-| `comparisonhistories` | project, source/target {environment, name, type, configVersion}, issueCount, score, status, report | `(user, createdAt desc)` |
-| `analysisreports` | findings[], passedChecks[], summary, score{value, status, deductions[]}, recommendations[], sourceScan{fileNames, stats, limitations}, rules snapshot | `user`, `project` |
+| `comparisonhistories` | project, source/target, issueCount, score, status, report | `(user, createdAt desc)` |
+| `analysisreports` | findings[], passedChecks[], summary, score, recommendations[], sourceScan, rules snapshot | `user`, `project` |
 
-**There is deliberately no field that can hold a raw configuration value or source code.**
+There is deliberately no field that can hold a raw configuration value or source code.
 
 ## API documentation
 
-All responses use `{ "success": true, "data": … }` or `{ "success": false, "message": "…", "details": […] }`. All routes except register/login/logout/health require the auth cookie. Resources owned by other users return `404`.
+All responses use:
+
+```json
+{
+  "success": true,
+  "data": {}
+}
+```
+
+or:
+
+```json
+{
+  "success": false,
+  "message": "Error message",
+  "details": []
+}
+```
+
+All routes except register, login, logout and health require the authentication cookie. Resources owned by other users return `404`.
 
 | Method & path | Purpose |
 |---|---|
 | `POST /api/auth/register` · `login` · `logout` | Account + session cookie |
-| `GET /api/auth/me` · `PUT /api/auth/profile` · `PUT /api/auth/password` | Current user, settings |
+| `GET /api/auth/me` · `PUT /api/auth/profile` · `PUT /api/auth/password` | Current user and settings |
 | `POST/GET /api/projects` · `GET/PUT/DELETE /api/projects/:id` | Project CRUD (delete cascades) |
 | `POST/GET /api/projects/:id/environments` | Create (one type, or all missing) / list |
 | `GET/PUT/DELETE /api/environments/:id` | Read, rename, delete environment |
@@ -162,18 +197,21 @@ All responses use `{ "success": true, "data": … }` or `{ "success": false, "me
 | `GET /api/dashboard/stats` | Dashboard aggregates |
 | `GET /api/health` | Liveness |
 
-Example:
+### Example API requests
 
 ```bash
-curl -c jar -H 'Content-Type: application/json' -d '{"email":"me@example.com","password":"Password123"}' localhost:5000/api/auth/login
+curl -c jar -H 'Content-Type: application/json' \
+  -d '{"email":"me@example.com","password":"Password123"}' \
+  localhost:5000/api/auth/login
 
 curl -b jar -X POST -H 'Content-Type: application/json' \
-  -d '{"sourceEnvironmentId":"…","targetEnvironmentId":"…"}' localhost:5000/api/comparisons
+  -d '{"sourceEnvironmentId":"…","targetEnvironmentId":"…"}' \
+  localhost:5000/api/comparisons
 ```
 
 ### How the comparison and score work
 
-For the **target** environment (the one you plan to deploy to) EnvDrift runs these checks against the **baseline**:
+For the **target** environment (the one you plan to deploy to), EnvDrift runs these checks against the **baseline**:
 
 | Check | Severity |
 |---|---|
@@ -191,55 +229,115 @@ For the **target** environment (the one you plan to deploy to) EnvDrift runs the
 | Source scan: variable used in code but not configured | High |
 | Source scan: configured but never referenced | Low (Info when dynamic access prevents certainty) |
 
-**Score = 100 − Σ penalties**, floored at 0, with penalties Critical 25 · High 15 · Medium 7 · Low 3 · Info 0. Status: *Needs attention* if any critical finding or score < 60; *Needs review* if any high finding or score < 85; otherwise *Ready*. Each report lists every deduction.
+**Score = 100 − Σ penalties**, floored at 0, with penalties:
+
+- Critical: 25
+- High: 15
+- Medium: 7
+- Low: 3
+- Info: 0
+
+Status:
+
+- **Needs attention:** any critical finding or score below 60.
+- **Needs review:** any high finding or score below 85.
+- **Ready:** otherwise.
+
+Each report lists every deduction.
 
 ### How the scanner works
 
-Files are parsed (never executed) with `@babel/parser` (JSX and TypeScript plugins) and walked with `@babel/traverse`. It recognises `process.env.X`, `process.env["X"]`, `import.meta.env.X`, destructuring (`const {A, B: b} = process.env`), optional chaining and TS assertions/non-null (`(process.env as any).X`, `process.env.X!`). Dynamic keys, rest-destructuring, aliases and whole-object use are reported as *unresolved* instead of being guessed.
+Files are parsed (never executed) with `@babel/parser` (JSX and TypeScript plugins) and walked with `@babel/traverse`.
+
+It recognises:
+
+- `process.env.X`
+- `process.env["X"]`
+- `import.meta.env.X`
+- Destructuring (`const {A, B: b} = process.env`)
+- Optional chaining
+- TypeScript assertions/non-null (`(process.env as any).X`, `process.env.X!`)
+
+Dynamic keys, rest-destructuring, aliases and whole-object use are reported as unresolved instead of being guessed.
 
 ## Installation and setup
 
-**Prerequisites:** Node.js 22.12+ (required by Vitest 5), a MongoDB Atlas cluster (or local MongoDB), Git.
+### Prerequisites
+
+- Node.js 22.12+
+- MongoDB Atlas cluster or local MongoDB
+- Git
+
+### Clone the repository
 
 ```bash
-git clone https://github.com/Anushka-bankar/EnvDrift.git envdrift
-cd envdrift
+git clone https://github.com/Anushka-bankar/EnvDrift.git
+cd EnvDrift
 
 npm run install:all
 ```
 
-Create the backend environment file:
+### Configure environment variables
+
+Create your server environment file:
 
 ```bash
 cp server/.env.example server/.env
 ```
 
-Then edit `server/.env` and configure:
+Update the required values in `server/.env`:
 
 ```env
-MONGODB_URI=<your Atlas connection string>
-JWT_SECRET=<32+ random characters>
+MONGODB_URI=<your MongoDB connection string>
+JWT_SECRET=<your 32+ character random secret>
 CLIENT_ORIGIN=http://localhost:5173
 ```
 
-Generate a secure JWT secret with:
+Generate a secure JWT secret using:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-**MongoDB Atlas:** create a free cluster → Database Access: add a user → Network Access: allow your IP → "Connect → Drivers" and copy the URI (include a database name, e.g. `…mongodb.net/envdrift`).
+**MongoDB Atlas setup:**
 
-### Run (development)
+1. Create a free MongoDB Atlas cluster.
+2. Open Database Access and create a database user.
+3. Open Network Access and allow your IP address.
+4. Select Connect → Drivers and copy the connection string.
+5. Include a database name in the URI, such as `envdrift`.
+
+Never commit your `.env` file or expose your database credentials.
+
+### Run in development
+
+Open two terminals from the project root.
+
+**Terminal 1 – Backend**
 
 ```bash
 npm run server
+```
+
+API runs at:
+
+```text
+http://localhost:5000
+```
+
+**Terminal 2 – Frontend**
+
+```bash
 npm run client
 ```
 
-The API runs on `http://localhost:5000` and the Vite frontend runs on `http://localhost:5173` (proxies `/api` to the API).
+Vite runs at:
 
-Open `http://localhost:5173`, register, and try the files in `samples/` (see `samples/README.md`).
+```text
+http://localhost:5173
+```
+
+Open the frontend, register an account, create a project and environments, and try the sample files in `samples/` (see `samples/README.md`).
 
 ### Production build
 
@@ -247,19 +345,27 @@ Open `http://localhost:5173`, register, and try the files in `samples/` (see `sa
 npm run build
 ```
 
-**Option A – single host:** set `SERVE_CLIENT=true` and `NODE_ENV=production` in `server/.env`, then run:
+**Option A – Single host**
+
+Set `SERVE_CLIENT=true` and `NODE_ENV=production` in `server/.env`, then run:
 
 ```bash
 npm start
 ```
 
-This serves the API and built client from one origin. Use HTTPS; HSTS/CSP are enabled.
+This serves the API and built client from one origin. Use HTTPS in production.
 
-**Option B – split hosts:** for example, Render API + Vercel client. Set `VITE_API_URL` at client build time, `CLIENT_ORIGIN` to the client URL, and `COOKIE_SAMESITE=none` (HTTPS required).
+**Option B – Separate hosts**
+
+For example, deploy the API on Render and the client on Vercel:
+
+- Set `VITE_API_URL` at client build time.
+- Set `CLIENT_ORIGIN` to the deployed client URL.
+- Set `COOKIE_SAMESITE=none` (HTTPS required).
 
 ## Testing
 
-Run the complete test suites from the project root:
+Run the test suites:
 
 ```bash
 npm test
@@ -277,65 +383,106 @@ Run the smoke test against a running API:
 BASE=http://localhost:5000 npm run smoke
 ```
 
-The backend tests use `mongodb-memory-server`. The server test script pins the MongoDB binary to version `7.0.14` using `cross-env` to provide consistent test execution on Windows.
+### Test results
 
-The backend test script is configured as:
+The following results were obtained during the assessment verification:
 
-```json
-"test": "cross-env MONGOMS_VERSION=7.0.14 vitest run"
-```
+| Test suite | Test files | Tests | Result |
+|---|---:|---:|---|
+| Backend (Vitest + Supertest) | 9 | 87 | Passed |
+| Frontend (Vitest + React Testing Library) | 4 | 21 | Passed |
+| **Total** | **13** | **108** | **Passed** |
 
-### Verified test results
+The backend tests use `mongodb-memory-server`. The test environment was verified using MongoDB binary version `7.0.14`.
 
-The following results were obtained during local verification:
+The frontend production build was also completed successfully during verification.
 
-| Test suite | Test files passed | Tests passed |
-|---|---:|---:|
-| Backend | 9 | 87 |
-| Frontend | 4 | 21 |
-| **Total** | **13** | **108** |
+### Areas covered by tests
 
-The frontend production build also completed successfully using Vite.
+Backend tests cover:
 
-The backend dependency audit reported **0 vulnerabilities** after updating the `minimatch` override to version `11.0.10`.
+- Authentication, password hashing, cookie flags and validation.
+- Project and environment CRUD, ownership and cascading deletes.
+- `.env` and JSON parsing.
+- Upload validation, including empty files, invalid JSON, duplicates, wrong extensions, oversized files and binary input.
+- Comparison engine checks for missing, extra, modified and consistent variables.
+- Risky production settings and project rules.
+- Readiness scoring.
+- Source scanner analysis for dot access, bracket access, destructuring, `import.meta.env`, TypeScript, TSX, dynamic access and parsing errors.
+- Comparison history and report export.
+- Dashboard aggregation.
+- Cross-user data isolation.
+- Protection against raw secrets being stored in MongoDB or returned in API responses.
 
-Covered: authentication (hashing, cookie flags, validation, no account enumeration, tampered tokens), project and environment CRUD with ownership and cascade deletes, `.env`/JSON parsing, upload edge cases, the comparison engine, scoring, the scanner, history, JSON and PDF export, dashboard aggregation, cross-user isolation, and that **no raw secret ever reaches MongoDB or an API response**. Frontend tests cover form validation, protected routing, loading/empty/error states, upload validation and the report view.
+Frontend tests cover form validation, protected routing, loading/empty/error states, upload validation and the report view.
 
 ## Security considerations
 
-- **Secrets are never stored or returned.** Uploads live in memory (Multer memory storage). Per-variable *safe metadata* is saved: type, "looks secret", length, derived flags and a keyed **HMAC fingerprint** (lets two values be compared for equality without storing them; a database leak alone cannot be used to brute-force low-entropy values). Fingerprints are stripped from every API response.
-- Uploaded configuration and source files are **parsed, never executed** or `eval`'d. JSON parse errors do not echo file content.
-- Passwords: bcrypt. Sessions: JWT in an `HttpOnly`, `SameSite`, `Secure`-in-production cookie. Login errors are identical for unknown email and wrong password.
-- **CSRF defence in depth:** `SameSite` cookies plus an `Origin` allow-list check on state-changing requests.
-- Helmet (CSP, HSTS, …), strict CORS with credentials, rate limits (global + stricter on login/register), Zod validation, ObjectId validation, request-size and file-size limits, extension allow-lists.
-- Ownership enforced in every query (`user` filter); other users' resources return 404.
-- Generic 500 messages; stack traces are never sent to clients.
+- **Secrets are never stored or returned.** Uploads live in memory using Multer memory storage. Per-variable safe metadata is saved: type, "looks secret", length, derived flags and a keyed HMAC fingerprint. This allows values to be compared without storing their original contents. Fingerprints are stripped from API responses.
+- Uploaded configuration and source files are parsed, never executed or `eval`'d. JSON parse errors do not echo file content.
+- Passwords use bcrypt hashing.
+- Sessions use JWT in an `HttpOnly`, `SameSite`, `Secure`-in-production cookie.
+- Login errors are identical for unknown email and wrong password.
+- **CSRF defence in depth:** `SameSite` cookies plus an Origin allow-list check on state-changing requests.
+- Helmet, strict CORS with credentials, rate limits, Zod validation, ObjectId validation, request-size and file-size limits, and extension allow-lists are used.
+- Ownership is enforced in database queries using the user filter. Other users' resources return `404`.
+- Generic 500 messages are returned; stack traces are not sent to clients.
 
 ## Known limitations
 
 - Configuration audit only – cannot prove a deployment will succeed or detect runtime-only problems.
 - Values are compared by fingerprint, so EnvDrift cannot show *what* differs, only *that* it differs. Value-based risk checks run on traits extracted at upload time (e.g. wildcard, `http://`, localhost, placeholder, length, truthiness of non-secret flags).
-- Scanner: static analysis of JS/TS only; no tracking through aliases, dynamic keys, build-time replacement plugins or config loaders; "unused" means "unused in the files you scanned". Multi-line quoted values in `.env` are not supported. JSON duplicate keys cannot be detected (the parser keeps the last).
+- Scanner: static analysis of JS/TS only; no tracking through aliases, dynamic keys, build-time replacement plugins or config loaders. "Unused" means "unused in the files you scanned".
+- Multi-line quoted values in `.env` are not supported.
+- JSON duplicate keys cannot be detected (the parser keeps the last).
 - Secret detection is name- and URL-credential-based (heuristic).
 - A signed-in session stays valid until it expires (no server-side revocation list).
-- PDF report layout may need further refinement.
+- PDF report layout may need further refinement, particularly spacing and page-break handling.
 
 ## Future improvements
 
-GitHub repository scanning via a read-only app, CI check (`envdrift audit` returning a non-zero exit code), shared team projects and roles, `.env` multi-line values, Python/Go scanners, secret-manager integrations (reference checks only), drift alerts via email/Slack, rule templates per framework, refresh-token rotation and session revocation.
+- GitHub repository scanning via a read-only app.
+- CI check (`envdrift audit` returning a non-zero exit code).
+- Shared team projects and roles.
+- Multi-line `.env` values.
+- Python and Go source scanners.
+- Secret-manager integrations (reference checks only).
+- Drift alerts via email/Slack.
+- Rule templates per framework.
+- Refresh-token rotation and session revocation.
 
 ## AI-assisted development using Code0
 
-Code0 was used as an AI development assistant for code review and a dashboard runtime-safety improvement. Its suggestions were reviewed against the source code and application behaviour before being accepted.
+Code0 was used as a development assistant during the development and review of EnvDrift. It helped with understanding existing code, reviewing API routes and React components, identifying potential issues, and suggesting a targeted improvement.
 
-| # | Activity | How Code0 helped | What I independently verified | Outcome |
+The suggestions were reviewed before being applied. Implementation decisions and independent verification remained my responsibility.
+
+| # | What I asked Code0 to do | What it produced / how it helped | What I independently verified | Final outcome |
 |---|---|---|---|---|
-| 1 | Backend comparison controller review | Reviewed the comparison controller's responsibilities, ownership checks, comparison flow, report generation and potential error-handling concerns. | Reviewed the Code0 analysis. This was an initial review; individual concerns were not all independently verified against the complete controller implementation. | Improved understanding of the backend comparison workflow and areas requiring further inspection. |
-| 2 | API routes review | Reviewed route organization, authentication middleware placement, rate limiting and validation middleware. | Inspected `server/routes/index.js` and confirmed that protected routes follow `requireAuth`, while registration and login use rate limiting. | Better understanding of API security and route-level validation. |
-| 3 | Dashboard component review | Reviewed dashboard data fetching, loading/error states and readiness chart mapping. | Inspected the Dashboard component and verified the API call, loading/error states and the possibility of an unexpected readiness key causing an error. | Identified a potential runtime-safety improvement. |
-| 4 | Dashboard runtime-safety improvement | Asked Code0 for a minimal fix to handle unexpected readiness keys in the dashboard readiness chart. | Reviewed and applied the suggested optional-chaining and fallback-label/color logic. Checked dashboard rendering and reran the frontend test suite. | Dashboard handles unknown readiness keys more safely while preserving existing behaviour for known keys. |
+| 1 | Review `server/controllers/comparison.controller.js` | Explained the controller's responsibilities, comparison flow, report creation and potential edge cases. | Reviewed the Code0 analysis. Not every suggested concern was independently verified. | Improved my understanding of the comparison controller and identified areas for further review. |
+| 2 | Review `server/routes/index.js` | Identified route protection, authentication rate limiting and areas needing closer validation review. | Read the route definitions and confirmed that routes after `router.use(requireAuth)` are protected and registration/login use rate limiting. | Confirmed the API routing structure and identified areas for further inspection. |
+| 3 | Review the React Dashboard component | Explained the dashboard data-fetching flow and identified a possible runtime issue when an unexpected readiness key was returned. | Inspected the component, including its API call and loading, error and empty states. | Identified a defensive-rendering improvement for the readiness chart. |
+| 4 | Suggest a minimal fix for unknown readiness keys in the Dashboard chart | Suggested optional chaining and fallback values for chart labels and colors. | Reviewed the suggested code, checked that the dashboard rendered and ran the frontend test suite (21 tests across 4 files). | Applied a defensive fallback so unexpected readiness keys do not cause the chart mapping to fail. |
 
-Code0 was used to assist with analysis and debugging. Its suggestions were not accepted automatically; source code, application behaviour and test results were reviewed before applying the change.
+### Example of the Code0-assisted improvement
+
+The Dashboard readiness chart originally accessed the status metadata directly. An unexpected readiness key could result in an undefined property access.
+
+The suggested defensive approach uses optional chaining and fallback values:
+
+```js
+const pie = Object.entries(readiness)
+  .map(([k, v]) => ({
+    name: statusMeta[k]?.label ?? k,
+    value: v,
+    color: statusMeta[k]?.color ?? '#94a3b8',
+  }))
+  .filter((d) => d.value > 0);
+```
+
+This preserves the existing labels and colors for known statuses while providing fallback values for unknown keys.
+
+Code0 assisted with analysis and suggestions, while implementation decisions and verification remained my responsibility.
 
 ## License
 
