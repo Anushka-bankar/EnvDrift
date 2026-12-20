@@ -1,123 +1,218 @@
 # EnvDrift – Smart Deployment Readiness Auditor
 
-> Find environment-configuration problems **before** you deploy.
+> Find environment-configuration problems before you deploy.
 
-EnvDrift is a MERN application that compares the configuration of Development, Staging and Production, scans JavaScript/TypeScript source for the environment variables the code really uses, and produces a transparent deployment-readiness report. Built as a technical assessment for a Software Developer Intern role at Frigga Cloud Labs.
+EnvDrift is a MERN-based application that helps developers identify configuration inconsistencies and deployment risks across Development, Staging and Production environments.
 
-## Contents
+It compares environment configurations, scans JavaScript and TypeScript source files for environment-variable usage, identifies potential risks and generates deployment-readiness reports.
 
-1. [Problem statement](#problem-statement)
-2. [Proposed solution](#proposed-solution)
+**Developed as a technical assessment project for the Software Developer Intern role at Frigga Cloud Labs.**
+
+---
+
+## Table of Contents
+
+1. [Problem Statement](#problem-statement)
+2. [Proposed Solution](#proposed-solution)
 3. [Features](#features)
-4. [Technology stack](#technology-stack)
-5. [Architecture](#architecture)
+4. [Technology Stack](#technology-stack)
+5. [Application Architecture](#application-architecture)
 6. [Screenshots](#screenshots)
-7. [Database design](#database-design)
-8. [API documentation](#api-documentation)
-9. [Installation and setup](#installation-and-setup)
-10. [Testing](#testing)
-11. [Security considerations](#security-considerations)
-12. [Known limitations](#known-limitations)
-13. [Future improvements](#future-improvements)
-14. [AI-assisted development using Code0](#ai-assisted-development-using-code0)
+7. [Database Design](#database-design)
+8. [API Documentation](#api-documentation)
+9. [Comparison and Readiness Scoring](#comparison-and-readiness-scoring)
+10. [Source Scanner](#source-scanner)
+11. [Installation and Setup](#installation-and-setup)
+12. [Testing and Verification](#testing-and-verification)
+13. [Security Considerations](#security-considerations)
+14. [Known Limitations](#known-limitations)
+15. [Future Improvements](#future-improvements)
+16. [AI-Assisted Development Using Code0](#ai-assisted-development-using-code0)
+17. [License](#license)
 
-## Problem statement
+---
 
-Applications run in several environments, each with its own configuration (`DATABASE_URL`, `JWT_SECRET`, `NODE_ENV`, `CORS_ORIGIN`, …). When code adds or changes a variable, the matching settings are often forgotten in one environment.
+## 1. Problem Statement
 
-The result can be missing or empty variables, `DEBUG=true` or `NODE_ENV=development` in production, wildcard CORS, `http://` endpoints, unused configuration variables, and failed or insecure deployments.
+Modern applications usually run across multiple environments, such as Development, Staging and Production. Each environment has its own configuration variables, including:
 
-Comparing files manually is slow and error-prone. A plain text diff can also be misleading because many differences between environments are intentional.
+- `DATABASE_URL`
+- `JWT_SECRET`
+- `NODE_ENV`
+- `CORS_ORIGIN`
+- `API_URL`
 
-## Proposed solution
+When developers add, remove or modify configuration variables in the application code, they may forget to update the corresponding environment configuration.
 
-EnvDrift centralises configuration audits:
+This can result in:
 
-- Upload `.env`, `.env.example` or JSON files per environment (versioned).
-- A **rule-aware comparison engine** separates real problems from expected differences.
-- A **static source scanner** finds `process.env.X` / `import.meta.env.X` references (file + line) and matches them to configuration.
-- A **transparent readiness score** (100 minus documented penalties) explains itself finding by finding.
-- History, JSON/PDF reports and a dashboard track progress over time.
+- Missing or empty environment variables.
+- Development settings accidentally enabled in Production.
+- Wildcard CORS configurations.
+- Localhost URLs being used in Production.
+- Unused or unnecessary configuration variables.
+- Deployment failures and security risks.
 
-It is a configuration *audit*, not a guarantee that a deployment will succeed.
+Manually comparing configuration files is time-consuming and error-prone. A simple text comparison also cannot distinguish intentional differences from potentially dangerous configuration changes.
 
-## Features
+## 2. Proposed Solution
 
-| Module | What it does |
+EnvDrift provides a centralised way to audit configuration across environments.
+
+The application allows developers to:
+
+- Upload `.env`, `.env.example` or JSON configuration files.
+- Compare configurations between two environments.
+- Identify missing, extra, modified and inconsistent variables.
+- Configure project-specific comparison rules.
+- Scan JavaScript and TypeScript source code for environment-variable references.
+- Identify variables used in code but missing from configuration.
+- Calculate a deployment-readiness score.
+- View findings, recommendations and previous analysis reports.
+- Export reports in JSON and PDF formats.
+
+The readiness score is transparent: each finding has a severity and documented penalty.
+
+**Note:** EnvDrift is a configuration-auditing tool. It helps identify potential deployment risks but does not guarantee that an application will deploy successfully.
+
+## 3. Features
+
+| Module | Description |
 |---|---|
-| Authentication | Register / login / logout, bcrypt hashing, JWT in an HTTP-only cookie, protected routes, per-user data isolation |
-| Dashboard | Totals, critical/warning counts, readiness donut, severity bars, score trend, recent activity – all aggregated from MongoDB |
-| Projects | Create, list, edit, delete (cascading), project dashboard with rules editor |
-| Environments | Development / Staging / Production, versioned uploads (file or paste), parse warnings, duplicate detection |
-| Comparison engine | Missing, extra, modified, consistent variables + risky settings; configurable *required / same-everywhere / environment-specific* rules |
-| Source scanner | Babel AST analysis of JS/JSX/TS/TSX; destructuring, bracket access, `import.meta.env`, repeated and unresolvable references |
-| Readiness analysis | Critical/High/Medium/Low/Info findings, score with per-deduction explanation, passed checks, recommendations |
-| History & reports | Every analysis saved (metadata only); open past reports; export **JSON** or **PDF** |
+| Authentication | Registration, login and logout with bcrypt password hashing and JWT-based HTTP-only cookie authentication. |
+| Dashboard | Displays project statistics, readiness scores, findings, severity summaries, score trends and recent activity. |
+| Project Management | Create, view, update and delete projects, with project-specific comparison rules. |
+| Environment Management | Manage Development, Staging and Production environments. |
+| Configuration Upload | Upload or paste `.env` and JSON configuration files, with version history and parsing warnings. |
+| Configuration Comparison | Detect missing, extra, modified and consistent variables. |
+| Comparison Rules | Configure required, same-everywhere and environment-specific variables. |
+| Source Scanner | Analyse JavaScript and TypeScript files to detect environment-variable references. |
+| Readiness Analysis | Generate severity-based findings, readiness scores and recommendations. |
+| Report History | Save and revisit previous comparisons and analysis reports. |
+| Report Export | Export analysis reports in JSON and PDF formats. |
+| User Data Isolation | Restrict access to resources owned by the authenticated user. |
 
-## Technology stack
+## 4. Technology Stack
 
-**Frontend:** React 19, Vite, Tailwind CSS 4, React Router, Axios, Lucide, Recharts.
+### Frontend
+- React 19
+- Vite
+- Tailwind CSS 4
+- React Router
+- Axios
+- Recharts
+- Lucide React
 
-**Backend:** Node.js, Express 5, Mongoose, MongoDB Atlas, JWT, bcryptjs, Zod, Multer (memory storage), Helmet, express-rate-limit, @babel/parser, @babel/traverse, PDFKit.
+### Backend
+- Node.js
+- Express 5
+- MongoDB
+- Mongoose
+- JWT
+- bcryptjs
+- Zod
+- Multer
+- Helmet
+- express-rate-limit
+- Babel Parser
+- Babel Traverse
+- PDFKit
 
-**Testing:** Vitest, Supertest, mongodb-memory-server, React Testing Library.
+### Testing
+- Vitest
+- Supertest
+- mongodb-memory-server
+- React Testing Library
 
-Monaco Editor (listed as optional in the brief) was intentionally not added: paste-or-upload covers the need without a large dependency.
+### Development Tools
+- Visual Studio Code
+- Git and GitHub
+- MongoDB Atlas
+- Code0
 
-## Architecture
+**Design decision:** Monaco Editor was not included because the paste-and-upload workflow provides the required configuration input without introducing an additional large dependency.
+
+## 5. Application Architecture
+
+EnvDrift follows a client-server architecture.
+
+- React provides the user interface.
+- Express exposes REST APIs.
+- Middleware handles authentication, validation and request security.
+- Controllers handle application requests.
+- Services contain comparison, scanning and report-generation logic.
+- MongoDB stores users, projects, environments and analysis metadata.
+
+### Architecture Diagram
 
 ```mermaid
 flowchart LR
-  subgraph Browser
-    UI[React + Vite SPA]
-  end
+    A[React + Vite Frontend] -->|REST API| B[Express Server]
 
-  subgraph Server[Express API]
-    MW[Helmet, CORS, origin check, rate limit, auth] --> R[Routes]
-    R --> C[Controllers]
-    C --> P[Parsers .env / JSON]
-    C --> D[Config describer]
-    C --> E[Comparison engine]
-    C --> S[Source scanner - Babel AST]
-    E --> B[Report builder + scoring]
-    S --> B
-    C --> PDF[PDF export]
-  end
+    B --> C[Middleware]
+    C --> D[Routes]
+    D --> E[Controllers]
 
-  DB[(MongoDB Atlas)]
-  UI -->|JSON API + HTTP-only cookie| MW
-  C <--> DB
+    E --> F[Configuration Parser]
+    E --> G[Comparison Engine]
+    E --> H[Source Scanner]
+    E --> I[Report Builder]
+
+    F --> J[(MongoDB)]
+    G --> J
+    H --> I
+    I --> J
+
+    I --> K[JSON / PDF Reports]
 ```
 
-**Data flow for a comparison:**
+### Configuration Comparison Data Flow
 
-Upload → Multer keeps the file in RAM → parser → `describeEntries` turns each value into safe metadata (type, "looks secret", length, a keyed fingerprint, derived flags such as `isWildcard`) → raw text is discarded → only metadata is saved.
+1. The user uploads a configuration file.
+2. Multer receives the file using memory storage.
+3. The parser extracts configuration entries.
+4. The configuration describer converts values into safe metadata.
+5. Raw configuration values are discarded.
+6. Metadata is stored in MongoDB.
+7. The comparison engine compares the selected environments.
+8. The analysis service generates findings and a readiness score.
+9. The report and comparison history are stored.
+10. The frontend displays the results.
 
-`POST /api/comparisons` loads the latest metadata of two environments, runs the pure `compareConfigs()` function with the project's rules, `buildAnalysis()` computes the score, and the report and history entry are stored.
-
-### Project structure
+### Project Structure
 
 ```text
-envdrift/
-├── client/            React app (pages, components, context, hooks, services, tests)
+EnvDrift/
+├── client/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── context/
+│   │   ├── hooks/
+│   │   ├── services/
+│   │   └── tests/
+│   └── package.json
+│
 ├── server/
-│   ├── config/        env validation, DB connection
-│   ├── controllers/   HTTP handlers
-│   ├── middleware/    auth, validation, errors, origin check
-│   ├── models/        User, Project, Environment, ConfigurationMetadata,
-│   │                 ComparisonHistory, AnalysisReport
-│   ├── routes/        API routing
-│   ├── services/      comparisonEngine, scanner, scoring, reportBuilder,
-│   │                 configDescriber, pdfReport, rules
-│   ├── utils/         parsers, fingerprint, file helpers
-│   └── tests/         unit + integration tests
-├── samples/           fake demo files (see samples/README.md)
-├── scripts/smoke.js   end-to-end check against a running API
-└── docs/
-    └── screenshots/   application screenshots
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   ├── utils/
+│   ├── tests/
+│   └── package.json
+│
+├── samples/
+├── scripts/
+├── docs/
+│   └── screenshots/
+├── package.json
+└── README.md
 ```
 
-## Screenshots
+## 6. Screenshots
 
 ### Dashboard
 
@@ -125,42 +220,49 @@ envdrift/
 
 ### Environment Comparison Report
 
-![Comparison Report](docs/screenshots/compare-report.webp)
+![Environment Comparison Report](docs/screenshots/compare-report.webp)
 
 ### Environment Management
 
-![Environments](docs/screenshots/environments.webp)
+![Environment Management](docs/screenshots/environments.webp)
 
 ### Source Scanner
 
 ![Source Scanner](docs/screenshots/scanner.webp)
 
-## Database design
+## 7. Database Design
+
+EnvDrift uses MongoDB with Mongoose models.
+
+### Entity Relationship Diagram
 
 ```mermaid
 erDiagram
-  USER ||--o{ PROJECT : owns
-  PROJECT ||--o{ ENVIRONMENT : has
-  ENVIRONMENT ||--o{ CONFIGURATION_METADATA : versions
-  PROJECT ||--o{ COMPARISON_HISTORY : records
-  COMPARISON_HISTORY ||--|| ANALYSIS_REPORT : details
-  ENVIRONMENT ||--o{ COMPARISON_HISTORY : source_target
+    USER ||--o{ PROJECT : owns
+    PROJECT ||--o{ ENVIRONMENT : contains
+    ENVIRONMENT ||--o{ CONFIGURATION_METADATA : versions
+    PROJECT ||--o{ COMPARISON_HISTORY : records
+    COMPARISON_HISTORY ||--|| ANALYSIS_REPORT : generates
 ```
 
-| Collection | Key fields | Indexes |
-|---|---|---|
-| `users` | name, email, passwordHash (never returned) | unique `email` |
-| `projects` | user, name, description, type, `rules{required, consistent, environmentSpecific}` | unique `(user, name)` |
-| `environments` | user, project, name, type (development/staging/production) | unique `(project, type)` |
-| `configurationmetadatas` | environment, version, fileName, format, keyCount, duplicateKeys, warnings, `variables[{name, valueType, sensitive, empty, fingerprint, traits}]` | unique `(environment, version desc)` |
-| `comparisonhistories` | project, source/target, issueCount, score, status, report | `(user, createdAt desc)` |
-| `analysisreports` | findings[], passedChecks[], summary, score, recommendations[], sourceScan, rules snapshot | `user`, `project` |
+### Main Collections
 
-There is deliberately no field that can hold a raw configuration value or source code.
+| Collection | Purpose |
+|---|---|
+| `users` | Stores user account details and password hashes. |
+| `projects` | Stores project information and comparison rules. |
+| `environments` | Stores Development, Staging and Production environment details. |
+| `configurationmetadatas` | Stores configuration metadata and version information. |
+| `comparisonhistories` | Stores comparison history and summary information. |
+| `analysisreports` | Stores findings, scores, recommendations and report details. |
 
-## API documentation
+**Important:** Raw configuration values and uploaded source-code contents are not stored as report metadata.
 
-All responses use:
+## 8. API Documentation
+
+All API responses follow a consistent JSON structure.
+
+### Successful Response
 
 ```json
 {
@@ -169,7 +271,7 @@ All responses use:
 }
 ```
 
-or:
+### Error Response
 
 ```json
 {
@@ -179,137 +281,178 @@ or:
 }
 ```
 
-All routes except register, login, logout and health require the authentication cookie. Resources owned by other users return `404`.
+### API Endpoints
 
-| Method & path | Purpose |
-|---|---|
-| `POST /api/auth/register` · `login` · `logout` | Account + session cookie |
-| `GET /api/auth/me` · `PUT /api/auth/profile` · `PUT /api/auth/password` | Current user and settings |
-| `POST/GET /api/projects` · `GET/PUT/DELETE /api/projects/:id` | Project CRUD (delete cascades) |
-| `POST/GET /api/projects/:id/environments` | Create (one type, or all missing) / list |
-| `GET/PUT/DELETE /api/environments/:id` | Read, rename, delete environment |
-| `POST /api/environments/:id/configurations` | Upload `.env`/`.json` (multipart `file`, or JSON `{fileName, content}`) |
-| `GET /api/environments/:id/configurations` | Version history + latest variable metadata |
-| `POST /api/comparisons` | `{sourceEnvironmentId, targetEnvironmentId, rules?}` → comparison + report |
-| `GET /api/comparisons?projectId&page&limit` · `GET/DELETE /api/comparisons/:id` | History |
-| `POST /api/scanner/analyze` | multipart `files[]` + `environmentId` (+ `reportId` to attach) or JSON `{environmentId, sources[]}` |
-| `GET /api/reports` · `GET /api/reports/:id` · `GET /api/reports/:id/export?format=json\|pdf` | Reports |
-| `GET /api/dashboard/stats` | Dashboard aggregates |
-| `GET /api/health` | Liveness |
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user. |
+| POST | `/api/auth/login` | Authenticate a user. |
+| POST | `/api/auth/logout` | Log out a user. |
+| GET | `/api/auth/me` | Get current user information. |
+| PUT | `/api/auth/profile` | Update profile details. |
+| PUT | `/api/auth/password` | Change password. |
+| POST | `/api/projects` | Create a project. |
+| GET | `/api/projects` | List projects. |
+| GET | `/api/projects/:id` | Get project details. |
+| PUT | `/api/projects/:id` | Update a project. |
+| DELETE | `/api/projects/:id` | Delete a project. |
+| POST | `/api/projects/:id/environments` | Create environments. |
+| GET | `/api/projects/:id/environments` | List project environments. |
+| GET | `/api/environments/:id` | Get environment details. |
+| PUT | `/api/environments/:id` | Update an environment. |
+| DELETE | `/api/environments/:id` | Delete an environment. |
+| POST | `/api/environments/:id/configurations` | Upload configuration. |
+| GET | `/api/environments/:id/configurations` | Get configuration history. |
+| POST | `/api/comparisons` | Compare two environments. |
+| GET | `/api/comparisons` | List comparison history. |
+| GET | `/api/comparisons/:id` | Get a comparison. |
+| DELETE | `/api/comparisons/:id` | Delete a comparison. |
+| POST | `/api/scanner/analyze` | Analyse source files. |
+| GET | `/api/reports` | List reports. |
+| GET | `/api/reports/:id` | Get a report. |
+| GET | `/api/reports/:id/export` | Export a report. |
+| GET | `/api/dashboard/stats` | Get dashboard statistics. |
+| GET | `/api/health` | Health check. |
 
-### Example API requests
+All routes other than registration, login, logout and health require authentication. Resource ownership is enforced by the backend.
 
-```bash
-curl -c jar -H 'Content-Type: application/json' \
-  -d '{"email":"me@example.com","password":"Password123"}' \
-  localhost:5000/api/auth/login
+## 9. Comparison and Readiness Scoring
 
-curl -b jar -X POST -H 'Content-Type: application/json' \
-  -d '{"sourceEnvironmentId":"…","targetEnvironmentId":"…"}' \
-  localhost:5000/api/comparisons
-```
+EnvDrift compares a selected source environment (baseline) with a target environment.
 
-### How the comparison and score work
+The target represents the environment being evaluated for deployment.
 
-For the **target** environment (the one you plan to deploy to), EnvDrift runs these checks against the **baseline**:
+### Checks Performed
 
-| Check | Severity |
+| Finding | Severity |
 |---|---|
 | Required variable missing in target | Critical |
 | Required variable present but empty | High |
-| Variable in baseline but absent in target | Medium |
-| Variable only in target | Low |
-| "Same everywhere" variable differs | High |
-| Secret-like variable has the *same* value in both environments | Medium |
-| Type change (e.g. number → string) for unclassified variable | Low |
-| Duplicate declaration in target file | Low |
-| Environment-specific or unclassified value differences | Info (no penalty) |
-| Production: debug on / `NODE_ENV=development` / wildcard CORS / localhost endpoint / placeholder value | High (Staging: Low–Medium) |
-| Production: plain `http://` endpoint, short signing secret | Medium (Staging: Low) |
-| Source scan: variable used in code but not configured | High |
-| Source scan: configured but never referenced | Low (Info when dynamic access prevents certainty) |
+| Variable present in baseline but absent in target | Medium |
+| Variable present only in target | Low |
+| Same-everywhere variable has different values | High |
+| Secret-like variable has the same value in both environments | Medium |
+| Type change in an unclassified variable | Low |
+| Duplicate declaration in target configuration | Low |
+| Environment-specific or unclassified value differences | Info |
+| Risky Production settings, such as debug mode, wildcard CORS or localhost URLs | High |
+| Plain HTTP endpoint or short signing secret in Production | Medium |
+| Variable used in source code but missing from configuration | High |
+| Configured variable not referenced in scanned source files | Low or Info |
 
-**Score = 100 − Σ penalties**, floored at 0, with penalties:
+Severity may vary according to the environment and configured project rules.
 
-- Critical: 25
-- High: 15
-- Medium: 7
-- Low: 3
-- Info: 0
+### Readiness Score
 
-Status:
+The readiness score is calculated as:
 
-- **Needs attention:** any critical finding or score below 60.
-- **Needs review:** any high finding or score below 85.
-- **Ready:** otherwise.
+**Score = 100 − Total Finding Penalties**
 
-Each report lists every deduction.
+The score is floored at zero.
 
-### How the scanner works
+| Severity | Penalty |
+|---|---:|
+| Critical | 25 |
+| High | 15 |
+| Medium | 7 |
+| Low | 3 |
+| Info | 0 |
 
-Files are parsed (never executed) with `@babel/parser` (JSX and TypeScript plugins) and walked with `@babel/traverse`.
+### Readiness Status
 
-It recognises:
+- **Needs Attention:** Any critical finding or score below 60.
+- **Needs Review:** Any high finding or score below 85.
+- **Ready:** Otherwise.
 
-- `process.env.X`
-- `process.env["X"]`
-- `import.meta.env.X`
-- Destructuring (`const {A, B: b} = process.env`)
+Each report explains the findings and deductions contributing to the final score.
+
+## 10. Source Scanner
+
+The source scanner uses `@babel/parser` and `@babel/traverse` to analyse JavaScript and TypeScript source files.
+
+It performs static analysis rather than executing the uploaded code.
+
+### Supported References
+
+- `process.env.VARIABLE`
+- `process.env["VARIABLE"]`
+- `import.meta.env.VARIABLE`
+- Destructuring, such as `const { API_URL } = process.env`
 - Optional chaining
-- TypeScript assertions/non-null (`(process.env as any).X`, `process.env.X!`)
+- TypeScript assertions and non-null assertions
 
-Dynamic keys, rest-destructuring, aliases and whole-object use are reported as unresolved instead of being guessed.
+### Scanner Capabilities
 
-## Installation and setup
+- Detects environment variables referenced in source files.
+- Identifies variables missing from configuration.
+- Identifies configured variables not referenced in scanned files.
+- Reports file and line information where available.
+- Handles dynamic or unresolved references without guessing their values.
+
+## 11. Installation and Setup
 
 ### Prerequisites
 
-- Node.js 22.12+
-- MongoDB Atlas cluster or local MongoDB
-- Git
+- Node.js 22.12 or later.
+- MongoDB Atlas cluster or local MongoDB instance.
+- Git.
+- npm.
 
-### Clone the repository
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/Anushka-bankar/EnvDrift.git
 cd EnvDrift
+```
 
+### Step 2: Install Dependencies
+
+```bash
 npm run install:all
 ```
 
-### Configure environment variables
+### Step 3: Configure Environment Variables
 
-Create your server environment file:
+Create the backend environment file:
 
 ```bash
 cp server/.env.example server/.env
 ```
 
+On Windows PowerShell, you can use:
+
+```powershell
+Copy-Item server/.env.example server/.env
+```
+
 Update the required values in `server/.env`:
 
 ```env
-MONGODB_URI=<your MongoDB connection string>
-JWT_SECRET=<your 32+ character random secret>
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_random_secret
 CLIENT_ORIGIN=http://localhost:5173
 ```
 
-Generate a secure JWT secret using:
+Use the actual variable names required by `server/config/env.js` and the example environment file in the repository.
+
+Generate a secure random JWT secret with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-**MongoDB Atlas setup:**
+### MongoDB Atlas Setup
 
-1. Create a free MongoDB Atlas cluster.
-2. Open Database Access and create a database user.
-3. Open Network Access and allow your IP address.
-4. Select Connect → Drivers and copy the connection string.
-5. Include a database name in the URI, such as `envdrift`.
+1. Create a MongoDB Atlas cluster.
+2. Create a database user under Database Access.
+3. Configure Network Access to allow your development IP address.
+4. Select Connect and choose Drivers.
+5. Copy the connection string.
+6. Add the database name to the connection string.
 
-Never commit your `.env` file or expose your database credentials.
+Never commit `.env` files or expose database credentials.
 
-### Run in development
+### Step 4: Run the Application
 
 Open two terminals from the project root.
 
@@ -319,7 +462,7 @@ Open two terminals from the project root.
 npm run server
 ```
 
-API runs at:
+The backend API runs at:
 
 ```text
 http://localhost:5000
@@ -331,146 +474,151 @@ http://localhost:5000
 npm run client
 ```
 
-Vite runs at:
+The Vite frontend runs at:
 
 ```text
 http://localhost:5173
 ```
 
-Open the frontend, register an account, create a project and environments, and try the sample files in `samples/` (see `samples/README.md`).
+Open the frontend in your browser, register an account, create a project and configure its environments.
 
-### Production build
+You can also try the sample configuration files available in the `samples/` directory.
+
+### Production Build
 
 ```bash
 npm run build
 ```
 
-**Option A – Single host**
+For production deployment, configure the appropriate environment variables, frontend API URL, allowed client origin and secure cookie settings.
 
-Set `SERVE_CLIENT=true` and `NODE_ENV=production` in `server/.env`, then run:
+Use HTTPS for production deployments.
 
-```bash
-npm start
-```
+## 12. Testing and Verification
 
-This serves the API and built client from one origin. Use HTTPS in production.
+The application was tested using separate backend and frontend test suites.
 
-**Option B – Separate hosts**
+### Backend Tests
 
-For example, deploy the API on Render and the client on Vercel:
-
-- Set `VITE_API_URL` at client build time.
-- Set `CLIENT_ORIGIN` to the deployed client URL.
-- Set `COOKIE_SAMESITE=none` (HTTPS required).
-
-## Testing
-
-Run the test suites:
+From the project root:
 
 ```bash
+cd server
 npm test
 ```
 
-Run backend coverage:
+### Frontend Tests
+
+From the project root, in another terminal:
 
 ```bash
-npm --prefix server run coverage
+cd client
+npm test
 ```
 
-Run the smoke test against a running API:
+### Verified Test Results
 
-```bash
-BASE=http://localhost:5000 npm run smoke
-```
-
-### Test results
-
-The following results were obtained during the assessment verification:
-
-| Test suite | Test files | Tests | Result |
+| Test Suite | Test Files | Tests | Result |
 |---|---:|---:|---|
-| Backend (Vitest + Supertest) | 9 | 87 | Passed |
-| Frontend (Vitest + React Testing Library) | 4 | 21 | Passed |
+| Backend | 9 | 87 | Passed |
+| Frontend | 4 | 21 | Passed |
 | **Total** | **13** | **108** | **Passed** |
 
-The backend tests use `mongodb-memory-server`. The test environment was verified using MongoDB binary version `7.0.14`.
+The backend tests use `mongodb-memory-server`. The assessment test environment was verified with MongoDB binary version `7.0.14`.
 
 The frontend production build was also completed successfully during verification.
 
-### Areas covered by tests
+### Areas Covered
 
-Backend tests cover:
-
-- Authentication, password hashing, cookie flags and validation.
-- Project and environment CRUD, ownership and cascading deletes.
-- `.env` and JSON parsing.
-- Upload validation, including empty files, invalid JSON, duplicates, wrong extensions, oversized files and binary input.
-- Comparison engine checks for missing, extra, modified and consistent variables.
-- Risky production settings and project rules.
+**Backend:**
+- Authentication and password hashing.
+- Cookie configuration and validation.
+- Project and environment operations.
+- User ownership and data isolation.
+- Configuration parsing.
+- Upload validation.
+- Comparison engine and project rules.
 - Readiness scoring.
-- Source scanner analysis for dot access, bracket access, destructuring, `import.meta.env`, TypeScript, TSX, dynamic access and parsing errors.
+- Source scanner analysis.
 - Comparison history and report export.
 - Dashboard aggregation.
-- Cross-user data isolation.
-- Protection against raw secrets being stored in MongoDB or returned in API responses.
+- Protection against storing or returning raw secrets.
 
-Frontend tests cover form validation, protected routing, loading/empty/error states, upload validation and the report view.
+**Frontend:**
+- Form validation.
+- Protected routes.
+- Loading, error and empty states.
+- Upload validation.
+- Report rendering.
 
-## Security considerations
+## 13. Security Considerations
 
-- **Secrets are never stored or returned.** Uploads live in memory using Multer memory storage. Per-variable safe metadata is saved: type, "looks secret", length, derived flags and a keyed HMAC fingerprint. This allows values to be compared without storing their original contents. Fingerprints are stripped from API responses.
-- Uploaded configuration and source files are parsed, never executed or `eval`'d. JSON parse errors do not echo file content.
-- Passwords use bcrypt hashing.
-- Sessions use JWT in an `HttpOnly`, `SameSite`, `Secure`-in-production cookie.
-- Login errors are identical for unknown email and wrong password.
-- **CSRF defence in depth:** `SameSite` cookies plus an Origin allow-list check on state-changing requests.
-- Helmet, strict CORS with credentials, rate limits, Zod validation, ObjectId validation, request-size and file-size limits, and extension allow-lists are used.
-- Ownership is enforced in database queries using the user filter. Other users' resources return `404`.
-- Generic 500 messages are returned; stack traces are not sent to clients.
+Security was considered throughout the application.
 
-## Known limitations
+- Passwords are hashed using bcrypt.
+- JWT-based sessions use HTTP-only cookies.
+- Cookie security settings are configured for the environment.
+- Helmet is used for security-related HTTP headers.
+- CORS is configured with credentials and an allowed-origin policy.
+- Rate limiting is applied to authentication endpoints.
+- Zod is used for request validation.
+- ObjectId and upload validation are applied where required.
+- File uploads use Multer memory storage.
+- Uploaded configuration and source files are parsed, not executed.
+- Raw configuration values are not retained in the configuration metadata.
+- Configuration comparison uses keyed fingerprints and derived metadata.
+- User ownership is enforced in database queries.
+- Other users' resources are not exposed through normal resource lookups.
+- Generic server errors are returned instead of exposing stack traces.
 
-- Configuration audit only – cannot prove a deployment will succeed or detect runtime-only problems.
-- Values are compared by fingerprint, so EnvDrift cannot show *what* differs, only *that* it differs. Value-based risk checks run on traits extracted at upload time (e.g. wildcard, `http://`, localhost, placeholder, length, truthiness of non-secret flags).
-- Scanner: static analysis of JS/TS only; no tracking through aliases, dynamic keys, build-time replacement plugins or config loaders. "Unused" means "unused in the files you scanned".
-- Multi-line quoted values in `.env` are not supported.
-- JSON duplicate keys cannot be detected (the parser keeps the last).
-- Secret detection is name- and URL-credential-based (heuristic).
-- A signed-in session stays valid until it expires (no server-side revocation list).
+## 14. Known Limitations
+
+- EnvDrift audits configuration but cannot guarantee a successful deployment.
+- Configuration values are compared using fingerprints, so the application identifies differences without displaying the original values.
+- Source scanning is static analysis and cannot follow every alias, dynamic key, build-time replacement or configuration loader.
+- An unused-variable result applies only to the files included in the scan.
+- Multi-line quoted `.env` values are not supported.
+- Duplicate keys in JSON cannot be detected after standard JSON parsing.
+- Secret detection uses heuristics based on variable names and URL credentials.
+- Sessions do not currently use a server-side revocation list.
 - PDF report layout may need further refinement, particularly spacing and page-break handling.
 
-## Future improvements
+## 15. Future Improvements
 
-- GitHub repository scanning via a read-only app.
-- CI check (`envdrift audit` returning a non-zero exit code).
-- Shared team projects and roles.
-- Multi-line `.env` values.
-- Python and Go source scanners.
-- Secret-manager integrations (reference checks only).
-- Drift alerts via email/Slack.
-- Rule templates per framework.
+Potential future enhancements include:
+
+- GitHub repository scanning through a read-only integration.
+- CI/CD integration with a command-line audit tool.
+- Shared team projects and role-based access.
+- Support for multi-line `.env` values.
+- Python and Go source scanning.
+- Secret-manager integrations.
+- Email and Slack notifications for configuration drift.
+- Framework-specific rule templates.
 - Refresh-token rotation and session revocation.
 
-## AI-assisted development using Code0
+## 16. AI-Assisted Development Using Code0
 
-Code0 was used as a development assistant during the development and review of EnvDrift. It helped with understanding existing code, reviewing API routes and React components, identifying potential issues, and suggesting a targeted improvement.
+Code0 was used as a development assistant during the development and review of EnvDrift.
 
-The suggestions were reviewed before being applied. Implementation decisions and independent verification remained my responsibility.
+I manually supplied relevant source-code snippets for analysis, reviewed the suggestions and independently checked the implementation where possible.
+
+The following table documents the actual activities performed.
 
 | # | What I asked Code0 to do | What it produced / how it helped | What I independently verified | Final outcome |
 |---|---|---|---|---|
-| 1 | Review `server/controllers/comparison.controller.js` | Explained the controller's responsibilities, comparison flow, report creation and potential edge cases. | Reviewed the Code0 analysis. Not every suggested concern was independently verified. | Improved my understanding of the comparison controller and identified areas for further review. |
-| 2 | Review `server/routes/index.js` | Identified route protection, authentication rate limiting and areas needing closer validation review. | Read the route definitions and confirmed that routes after `router.use(requireAuth)` are protected and registration/login use rate limiting. | Confirmed the API routing structure and identified areas for further inspection. |
-| 3 | Review the React Dashboard component | Explained the dashboard data-fetching flow and identified a possible runtime issue when an unexpected readiness key was returned. | Inspected the component, including its API call and loading, error and empty states. | Identified a defensive-rendering improvement for the readiness chart. |
-| 4 | Suggest a minimal fix for unknown readiness keys in the Dashboard chart | Suggested optional chaining and fallback values for chart labels and colors. | Reviewed the suggested code, checked that the dashboard rendered and ran the frontend test suite (21 tests across 4 files). | Applied a defensive fallback so unexpected readiness keys do not cause the chart mapping to fail. |
+| 1 | Review `server/controllers/comparison.controller.js`. | Explained the controller's responsibilities, comparison flow, report creation and potential edge cases. | Reviewed the analysis against the controller code. Not every suggested concern was independently verified. | Improved understanding of the comparison controller and identified areas for further review. |
+| 2 | Review `server/routes/index.js` for authentication, validation and route protection. | Explained route organisation, authentication middleware, rate limiting and validation considerations. | Read the route definitions and confirmed that routes after `router.use(requireAuth)` are protected and registration/login use rate limiting. | Confirmed the API routing structure and identified areas for further inspection. |
+| 3 | Review the React Dashboard component. | Explained the dashboard data-fetching flow and identified a possible runtime issue with unexpected readiness keys. | Inspected the component, including its API call and loading, error and empty states. | Identified a defensive-rendering improvement for the readiness chart. |
+| 4 | Suggest a minimal fix for unexpected readiness keys in the Dashboard chart. | Suggested optional chaining and fallback values for chart labels and colours. | Reviewed the suggested code, applied the change, checked that the Dashboard rendered and ran the frontend test suite (21 tests across 4 files). | Applied fallback values to make the chart mapping more defensive. |
 
-### Example of the Code0-assisted improvement
+### Example of a Code0-Assisted Improvement
 
-The Dashboard readiness chart originally accessed the status metadata directly. An unexpected readiness key could result in an undefined property access.
+The Dashboard readiness chart originally accessed status metadata directly. An unexpected readiness key could result in an undefined property access.
 
-The suggested defensive approach uses optional chaining and fallback values:
+The suggested improvement used optional chaining and fallback values:
 
-```js
+```javascript
 const pie = Object.entries(readiness)
   .map(([k, v]) => ({
     name: statusMeta[k]?.label ?? k,
@@ -480,10 +628,10 @@ const pie = Object.entries(readiness)
   .filter((d) => d.value > 0);
 ```
 
-This preserves the existing labels and colors for known statuses while providing fallback values for unknown keys.
+This preserves existing labels and colours for known statuses while providing fallback values for unexpected keys.
 
-Code0 assisted with analysis and suggestions, while implementation decisions and verification remained my responsibility.
+**Responsible AI usage:** Code0 assisted with code analysis and suggestions. I reviewed the suggestions, made implementation decisions and remained responsible for understanding and verifying the final application.
 
-## License
+## 17. License
 
-MIT – educational / assessment project.
+This project is available under the MIT License for educational and assessment purposes.
