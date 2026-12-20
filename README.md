@@ -77,12 +77,13 @@ envdrift/
 
 ## Screenshots
 
-Add screenshots to `docs/screenshots/` after running the app.
-
-| Dashboard | Comparison report |
+| Dashboard | Comparison Report |
 |---|---|
-| ![Dashboard](docs/screenshots/dashboard.webp) | ![Comparison report](docs/screenshots/compare-report.png) |
-| ![Environments](docs/screenshots/environments.png) | ![Source scanner](docs/screenshots/scanner.png) |
+| ![Dashboard](docs/screenshots/dashboard.webp) | ![Comparison Report](docs/screenshots/compare-report.webp) |
+
+| Environments | Source Scanner |
+|---|---|
+| ![Environments](docs/screenshots/environments.webp) | ![Source Scanner](docs/screenshots/scanner.webp) |
 
 ## Database design
 ```mermaid
