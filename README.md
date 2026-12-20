@@ -6,29 +6,29 @@ EnvDrift is a MERN-based application that helps developers identify configuratio
 
 It compares environment configurations, scans JavaScript and TypeScript source files for environment-variable usage, identifies potential risks and generates deployment-readiness reports.
 
-**Developed as a technical assessment project for the Software Developer Intern role at Frigga Cloud Labs.**
+Developed as a technical assessment project for the Software Developer Intern role at Frigga Cloud Labs.
 
 ---
 
 ## Table of Contents
 
-1. [Problem Statement](#problem-statement)
-2. [Proposed Solution](#proposed-solution)
-3. [Features](#features)
-4. [Technology Stack](#technology-stack)
-5. [Application Architecture](#application-architecture)
-6. [Screenshots](#screenshots)
-7. [Database Design](#database-design)
-8. [API Documentation](#api-documentation)
-9. [Comparison and Readiness Scoring](#comparison-and-readiness-scoring)
-10. [Source Scanner](#source-scanner)
-11. [Installation and Setup](#installation-and-setup)
-12. [Testing and Verification](#testing-and-verification)
-13. [Security Considerations](#security-considerations)
-14. [Known Limitations](#known-limitations)
-15. [Future Improvements](#future-improvements)
-16. [AI-Assisted Development Using Code0](#ai-assisted-development-using-code0)
-17. [License](#license)
+1. Problem Statement
+2. Proposed Solution
+3. Features
+4. Technology Stack
+5. Application Architecture
+6. Key Functional Modules
+7. Screenshots
+8. Database Design
+9. API Documentation
+10. Comparison and Readiness Scoring
+11. Source Scanner
+12. Installation and Setup
+13. Testing and Verification
+14. Security Considerations
+15. Known Limitations
+16. Future Improvements
+17. AI-Assisted Development Using Code0
 
 ---
 
@@ -130,7 +130,7 @@ The readiness score is transparent: each finding has a severity and documented p
 - MongoDB Atlas
 - Code0
 
-**Design decision:** Monaco Editor was not included because the paste-and-upload workflow provides the required configuration input without introducing an additional large dependency.
+Design decision: Monaco Editor was not included because the paste-and-upload workflow provides the required configuration input without introducing an additional large dependency.
 
 ## 5. Application Architecture
 
@@ -148,21 +148,17 @@ EnvDrift follows a client-server architecture.
 ```mermaid
 flowchart LR
     A[React + Vite Frontend] -->|REST API| B[Express Server]
-
     B --> C[Middleware]
     C --> D[Routes]
     D --> E[Controllers]
-
     E --> F[Configuration Parser]
     E --> G[Comparison Engine]
     E --> H[Source Scanner]
     E --> I[Report Builder]
-
     F --> J[(MongoDB)]
     G --> J
     H --> I
     I --> J
-
     I --> K[JSON / PDF Reports]
 ```
 
@@ -192,7 +188,6 @@ EnvDrift/
 │   │   ├── services/
 │   │   └── tests/
 │   └── package.json
-│
 ├── server/
 │   ├── config/
 │   ├── controllers/
@@ -203,7 +198,6 @@ EnvDrift/
 │   ├── utils/
 │   ├── tests/
 │   └── package.json
-│
 ├── samples/
 ├── scripts/
 ├── docs/
@@ -212,7 +206,45 @@ EnvDrift/
 └── README.md
 ```
 
-## 6. Screenshots
+## 6. Key Functional Modules
+
+### 6.1 User Authentication
+- User registration and login.
+- Password hashing using bcrypt.
+- JWT-based authentication using HTTP-only cookies.
+- Protected application routes.
+
+### 6.2 Project and Environment Management
+- Create and manage projects.
+- Configure Development, Staging and Production environments.
+- Maintain environment-specific configurations.
+
+### 6.3 Configuration Comparison
+- Compare two selected environments.
+- Identify missing, extra and modified variables.
+- Apply project-specific comparison rules.
+- Generate findings and recommendations.
+
+### 6.4 Deployment Readiness Analysis
+- Calculate readiness scores.
+- Categorise findings by severity.
+- Highlight potentially unsafe production configuration.
+- Maintain comparison and report history.
+
+### 6.5 Source Code Scanner
+- Analyse JavaScript and TypeScript source files.
+- Detect environment-variable references.
+- Identify missing and unreferenced configuration variables.
+- Display scan findings.
+
+### 6.6 Reports and Settings
+- View previous comparison reports.
+- Export reports in JSON and PDF formats.
+- Update profile settings.
+
+## 7. Screenshots
+
+The following screenshots demonstrate the main application workflows.
 
 ### Dashboard
 
@@ -230,7 +262,7 @@ EnvDrift/
 
 ![Source Scanner](docs/screenshots/scanner.webp)
 
-## 7. Database Design
+## 8. Database Design
 
 EnvDrift uses MongoDB with Mongoose models.
 
@@ -258,7 +290,7 @@ erDiagram
 
 **Important:** Raw configuration values and uploaded source-code contents are not stored as report metadata.
 
-## 8. API Documentation
+## 9. API Documentation
 
 All API responses follow a consistent JSON structure.
 
@@ -316,7 +348,7 @@ All API responses follow a consistent JSON structure.
 
 All routes other than registration, login, logout and health require authentication. Resource ownership is enforced by the backend.
 
-## 9. Comparison and Readiness Scoring
+## 10. Comparison and Readiness Scoring
 
 EnvDrift compares a selected source environment (baseline) with a target environment.
 
@@ -360,13 +392,13 @@ The score is floored at zero.
 
 ### Readiness Status
 
-- **Needs Attention:** Any critical finding or score below 60.
-- **Needs Review:** Any high finding or score below 85.
-- **Ready:** Otherwise.
+- Needs Attention: Any critical finding or score below 60.
+- Needs Review: Any high finding or score below 85.
+- Ready: Otherwise.
 
 Each report explains the findings and deductions contributing to the final score.
 
-## 10. Source Scanner
+## 11. Source Scanner
 
 The source scanner uses `@babel/parser` and `@babel/traverse` to analyse JavaScript and TypeScript source files.
 
@@ -389,7 +421,7 @@ It performs static analysis rather than executing the uploaded code.
 - Reports file and line information where available.
 - Handles dynamic or unresolved references without guessing their values.
 
-## 11. Installation and Setup
+## 12. Installation and Setup
 
 ### Prerequisites
 
@@ -433,8 +465,6 @@ JWT_SECRET=your_secure_random_secret
 CLIENT_ORIGIN=http://localhost:5173
 ```
 
-Use the actual variable names required by `server/config/env.js` and the example environment file in the repository.
-
 Generate a secure random JWT secret with:
 
 ```bash
@@ -464,9 +494,7 @@ npm run server
 
 The backend API runs at:
 
-```text
-http://localhost:5000
-```
+`http://localhost:5000`
 
 **Terminal 2 – Frontend**
 
@@ -476,9 +504,7 @@ npm run client
 
 The Vite frontend runs at:
 
-```text
-http://localhost:5173
-```
+`http://localhost:5173`
 
 Open the frontend in your browser, register an account, create a project and configure its environments.
 
@@ -494,7 +520,7 @@ For production deployment, configure the appropriate environment variables, fron
 
 Use HTTPS for production deployments.
 
-## 12. Testing and Verification
+## 13. Testing and Verification
 
 The application was tested using separate backend and frontend test suites.
 
@@ -504,7 +530,20 @@ From the project root:
 
 ```bash
 cd server
-npm test
+```
+
+The backend tests use `mongodb-memory-server` and were verified with MongoDB binary version `7.0.14`.
+
+**macOS/Linux:**
+
+```bash
+MONGOMS_VERSION=7.0.14 npm test
+```
+
+**Windows PowerShell:**
+
+```powershell
+$env:MONGOMS_VERSION="7.0.14"; npm test
 ```
 
 ### Frontend Tests
@@ -524,13 +563,12 @@ npm test
 | Frontend | 4 | 21 | Passed |
 | **Total** | **13** | **108** | **Passed** |
 
-The backend tests use `mongodb-memory-server`. The assessment test environment was verified with MongoDB binary version `7.0.14`.
-
 The frontend production build was also completed successfully during verification.
 
 ### Areas Covered
 
 **Backend:**
+
 - Authentication and password hashing.
 - Cookie configuration and validation.
 - Project and environment operations.
@@ -545,13 +583,14 @@ The frontend production build was also completed successfully during verificatio
 - Protection against storing or returning raw secrets.
 
 **Frontend:**
+
 - Form validation.
 - Protected routes.
 - Loading, error and empty states.
 - Upload validation.
 - Report rendering.
 
-## 13. Security Considerations
+## 14. Security Considerations
 
 Security was considered throughout the application.
 
@@ -571,7 +610,7 @@ Security was considered throughout the application.
 - Other users' resources are not exposed through normal resource lookups.
 - Generic server errors are returned instead of exposing stack traces.
 
-## 14. Known Limitations
+## 15. Known Limitations
 
 - EnvDrift audits configuration but cannot guarantee a successful deployment.
 - Configuration values are compared using fingerprints, so the application identifies differences without displaying the original values.
@@ -582,8 +621,9 @@ Security was considered throughout the application.
 - Secret detection uses heuristics based on variable names and URL credentials.
 - Sessions do not currently use a server-side revocation list.
 - PDF report layout may need further refinement, particularly spacing and page-break handling.
+- The password-change flow (`PUT /api/auth/password`) was not manually tested.
 
-## 15. Future Improvements
+## 16. Future Improvements
 
 Potential future enhancements include:
 
@@ -597,9 +637,9 @@ Potential future enhancements include:
 - Framework-specific rule templates.
 - Refresh-token rotation and session revocation.
 
-## 16. AI-Assisted Development Using Code0
+## 17. AI-Assisted Development Using Code0
 
-Code0 was used as a development assistant during the development and review of EnvDrift.
+Code0 (shown as CodeZero in the VS Code interface) was used as a development assistant during the development and review of EnvDrift.
 
 I manually supplied relevant source-code snippets for analysis, reviewed the suggestions and independently checked the implementation where possible.
 
@@ -632,4 +672,7 @@ This preserves existing labels and colours for known statuses while providing fa
 
 **Responsible AI usage:** Code0 assisted with code analysis and suggestions. I reviewed the suggestions, made implementation decisions and remained responsible for understanding and verifying the final application.
 
+---
 
+**Project:** EnvDrift – Smart Deployment Readiness Auditor  
+**Repository:** https://github.com/Anushka-bankar/EnvDrift
